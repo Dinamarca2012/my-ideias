@@ -1,0 +1,52 @@
+import {all,get,put} from '../core/store.js';
+import {esc,ic,act,onSubmit,form,remove,empty,near,iso,plus,day,f,hm,clk,seg,bar,ring,check,prefs,setPrefs,ticks,toast} from '../core/ui.js';
+import {reg,head} from '../core/widgets.js';
+import {page,barBtn} from '../core/router.js';
+import {color} from '../core/theme.js';
+const T=()=>get('timer','main')||{id:'main',mode:'pomo',run:false,acc:0,at:0,ph:'foco',sub:''};
+const el=(t=T())=>(t.acc+(t.run?Date.now()-t.at:0))/1000;
+const len=t=>(t.ph==='foco'?prefs().foco||25:prefs().pausa||5)*60;
+const show=()=>{const t=T();return clk(t.mode==='pomo'?Math.ceil(len(t)-el(t)):el(t))};
+ticks.timer=show;
+const log=(s,at,sub)=>put('sessions',{id:'t'+at,d:iso(new Date(at)),s:Math.round(s),sub,at});
+export const secs=(a,b=a,sub)=>all('sessions').filter(x=>x.d>=a&&x.d<=b&&(!sub||x.sub===sub)).reduce((s,x)=>s+x.s,0);
+const monday=(d=iso())=>plus(d,-((day(d).getDay()+6)%7));
+const week=()=>{const m=monday();return Array.from({length:7},(_,i)=>plus(m,i))};
+const goal=()=>prefs().metaEst||0;
+let AC;const beep=()=>{try{const o=AC.createOscillator(),g=AC.createGain();o.connect(g).connect(AC.destination);o.frequency.value=740;g.gain.setValueAtTime(.15,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.9);o.start();o.stop(AC.currentTime+.9)}catch{}};
+// fim de fase do Pomodoro; o id da sessão vem do início, então dois aparelhos não duplicam
+export function pulse(){const t=T();if(!t.run||t.mode!=='pomo'||el(t)<len(t))return false;
+  if(t.ph==='foco')log(len(t),t.st||t.at,t.sub);
+  put('timer',{...t,run:false,acc:0,at:0,st:0,ph:t.ph==='foco'?'pausa':'foco'});beep();toast(t.ph==='foco'?'Foco concluído. Hora da pausa.':'Pausa encerrada. Bora voltar?');return true}
+act({
+ 'tm-go':()=>{try{AC??=new AudioContext();AC.resume()}catch{}const t=T(),n=Date.now();put('timer',t.run?{...t,run:false,acc:t.acc+n-t.at}:{...t,run:true,at:n,st:t.st||n})},
+ 'tm-fim':()=>{const t=T(),s=el(t);if(t.ph==='foco'||t.mode==='sw'){if(s>=30){if(!log(s,t.st||Date.now(),t.sub))return;toast(hm(s)==='0 min'?'Sessão salva':hm(s)+' registrados')}else toast('Menos de 30 segundos, não registrei')}put('timer',{...t,run:false,acc:0,at:0,st:0,ph:'foco'})},
+ 'tm-modo':({v})=>{const t=T();if(t.run||t.acc)return toast('Conclua a sessão atual antes de trocar.');put('timer',{...t,mode:v,ph:'foco'})},
+ 'tm-sub':({v})=>{const t=T();put('timer',{...t,sub:t.sub===v?'':v})},
+ 'est-conf':()=>form('est','Ajustes de estudo',[{k:'foco',l:'Minutos de foco',t:'number',v:prefs().foco||25},{k:'pausa',l:'Minutos de pausa',t:'number',v:prefs().pausa||5},{k:'h',l:'Meta de horas por semana',t:'number',v:goal()/60||''}],v=>setPrefs({foco:v.foco||25,pausa:v.pausa||5,metaEst:v.h*60})),
+ 'sub-novo':()=>editSub(),'sub-ed':({id})=>editSub(id),
+ 'ses-nova':()=>form('ses-n','Registrar horas',[{k:'m',l:'Minutos estudados',t:'number',v:'',req:1},{k:'sub',l:'Matéria',t:'select',o:subs(),v:''},{k:'d',l:'Data',t:'date',v:iso(),req:1}],v=>v.m?put('sessions',{d:v.d,s:v.m*60,sub:v.sub,at:Date.now()}):'!Informe quantos minutos.'),
+ 'ses-ed':({id})=>{const x=get('sessions',id);form('ses-'+id,'Editar sessão',[{k:'m',l:'Minutos estudados',t:'number',v:Math.max(1,Math.round(x.s/60))},{k:'sub',l:'Matéria',t:'select',o:subs(),v:x.sub||''},{k:'d',l:'Data',t:'date',v:x.d,req:1}],v=>v.m?put('sessions',{...x,d:v.d,s:v.m*60,sub:v.sub}):'!Informe quantos minutos.',{del:{f:()=>remove('sessions',id,'Sessão apagada')}})},
+ 'tk-t':({id})=>{const x=get('tasks',id);put('tasks',{...x,done:x.done?'':iso()})},
+ 'tk-ed':({id})=>{const x=get('tasks',id);form('tk-'+id,'Editar atividade',[{k:'t',l:'Atividade',v:x.t,req:1},{k:'sub',l:'Matéria',t:'select',o:subs(),v:x.sub||''},{k:'due',l:'Prazo',t:'date',v:x.due}],v=>put('tasks',{...x,...v}),{del:{f:()=>remove('tasks',id,'Atividade apagada')}})}
+});
+onSubmit({task:v=>put('tasks',{t:v,sub:T().sub,done:'',at:Date.now()})});
+const subs=()=>[['','Sem matéria'],...all('subjects').map(s=>[s.id,s.name])];
+function editSub(id){const x=get('subjects',id)||{color:'#2f7bf6'};form('sub-'+(id||'n'),id?'Editar matéria':'Nova matéria',[{k:'name',l:'Nome',v:x.name,req:1},{k:'color',l:'Cor',t:'color',v:x.color},{k:'h',l:'Meta de horas por semana',t:'number',v:x.goal?x.goal/60:''}],({h,...v})=>put('subjects',{...x,...v,goal:h*60}),id?{del:{f:()=>remove('subjects',id,'Matéria apagada')}}:{})}
+const sn=id=>get('subjects',id)?.name||'';
+const streak=()=>{let n=0,d=iso();if(!secs(d))d=plus(d,-1);while(secs(d)){n++;d=plus(d,-1)}return n};
+const open_=()=>all('tasks').sort((a,b)=>(a.done?1:0)-(b.done?1:0)||a.at-b.at).filter(x=>!x.done||x.done===iso());
+const wbars=()=>{const w=week(),v=w.map(d=>secs(d)),mx=Math.max(3600,...v);return`<div class="cols">${w.map((d,i)=>`<div><b><i style="height:${v[i]/mx*100}%"></i></b>${f(d,{weekday:'short'}).slice(0,3)}</div>`).join('')}</div>`};
+const ctl=t=>`<button class="pb" data-a="tm-go" aria-label="${t.run?'Pausar':'Começar'}">${ic(t.run?'pause':'play')}</button>`;
+page('estudos',{bar:()=>barBtn('est-conf','gear','Ajustes de estudo'),render:()=>{const t=T(),w=week(),tot=secs(w[0],w[6]),g=goal()*60,tk=open_(),S=all('subjects'),h=all('sessions').sort((a,b)=>b.at-a.at).slice(0,12);
+ return`<h1>Estudos</h1><section class="box" style="justify-items:center;text-align:center;padding:20px 16px">${seg('tm-modo',t.mode,[['pomo','Pomodoro'],['sw','Cronômetro']]).replace('class="seg"','class="seg" style="width:100%"')}<div><div class="mute">${t.mode==='pomo'?(t.ph==='foco'?'Foco':'Pausa'):'Tempo de estudo'}</div><div class="num" data-tick="timer" style="font-size:72px;line-height:1.1;font-weight:700;letter-spacing:-.03em">${show()}</div></div>${S.length?`<div class="ch" style="justify-content:center">${S.map(s=>`<button data-a="tm-sub" data-v="${s.id}" aria-pressed="${t.sub===s.id}">${esc(s.name)}</button>`).join('')}</div>`:''}<div class="duo" style="width:100%"><button class="pill" data-a="tm-go">${ic(t.run?'pause':'play')}${t.run?'Pausar':t.acc?'Continuar':'Começar'}</button><button class="pill g" data-a="tm-fim" ${t.run||t.acc?'':'disabled'}>Concluir</button></div></section>
+ <section class="sec"><h2><span>Esta semana</span><button data-a="ses-nova">Registrar</button></h2><div class="box"><div class="row"><div class="f"><div class="big">${hm(tot)}</div><span class="mute small">${streak()>1?streak()+' dias seguidos':'Hoje: '+hm(secs(iso()))}</span></div>${g?ring(tot/g*100,64):''}</div><div class="tall" style="display:flex">${wbars()}</div></div></section>
+ <section class="sec"><h2>Atividades</h2>${tk.length?`<div class="list">${tk.map(x=>`<div class="li" data-key="${x.id}">${check(x.done,'tk-t',`data-id="${x.id}"`,x.t)}<button class="f ${x.done?'dn':''}" style="text-align:left;min-height:40px" data-a="tk-ed" data-id="${x.id}">${esc(x.t)}<div class="mute t13">${[esc(sn(x.sub)),x.due?near(x.due):''].filter(Boolean).join(', ')}</div></button></div>`).join('')}</div>`:''}<form class="add" data-s="task"><input id="nova-tarefa" placeholder="Nova atividade" aria-label="Nova atividade" autocomplete="off" enterkeyhint="done"><button class="pill" aria-label="Adicionar atividade">${ic('plus')}</button></form></section>
+ <section class="sec"><h2><span>Matérias</span><button data-a="sub-novo">Nova</button></h2>${S.length?`<div class="list">${S.map(s=>{const v=secs(w[0],w[6],s.id);return`<button class="li" data-a="sub-ed" data-id="${s.id}"><span class="dot" style="--c:${color(s.color)}"></span><span class="f"><div class="row"><span class="f cut">${esc(s.name)}</span><span class="num small mute">${hm(v)}${s.goal?' de '+hm(s.goal*60):''}</span></div>${s.goal?`<div style="margin-top:6px">${bar(v/(s.goal*60)*100,color(s.color))}</div>`:''}</span></button>`}).join('')}</div>`:empty('Separe seu tempo por matéria.','Nova matéria','sub-novo')}</section>
+ ${h.length?`<section class="sec"><h2>Histórico</h2><div class="list">${h.map(x=>`<button class="li" data-a="ses-ed" data-id="${esc(x.id)}"><span class="f">${esc(sn(x.sub)||'Estudo')}<div class="mute small">${near(x.d)}</div></span><b class="num">${hm(x.s)}</b></button>`).join('')}</div></section>`:''}`}});
+const go={a:'go',p:'estudos'};
+reg({type:'timer',name:'Cronômetro',mod:'est',sizes:['s','m'],size:'m',go,render:w=>{const t=T(),l=t.mode==='pomo'?(t.ph==='foco'?'Foco':'Pausa'):'Estudo';return w.size==='s'?`${head('clock',l)}<div class="end row"><b class="num f" data-tick="timer" style="font-size:25px;letter-spacing:-.03em">${show()}</b>${ctl(t)}</div>`:`<div class="row" style="height:100%"><div class="f"><div class="wh"><span class="cut">${esc([l,sn(t.sub)].filter(Boolean).join(', '))}</span></div><div class="num" data-tick="timer" style="font-size:52px;font-weight:700;line-height:1.1;letter-spacing:-.03em">${show()}</div></div>${ctl(t).replace('class="pb"','class="pb" style="width:68px;height:68px"')}</div>`}},
+{type:'semana',name:'Horas da semana',mod:'est',sizes:['m','l'],go,render:w=>{const k=week();return`${head('chart','Semana de estudo',`<b class="num" style="color:var(--ink)">${hm(secs(k[0],k[6]))}</b>`)}${wbars()}`}},
+{type:'metaest',name:'Meta de estudo',mod:'est',sizes:['s'],go,render:()=>{const k=week(),v=secs(k[0],k[6]),g=goal()*60;return g?`${head('target','Meta semanal')}<div style="margin:auto">${ring(v/g*100,92)}</div>`:`${head('target','Meta semanal')}<div class="big">${hm(v)}</div><p class="mute small end">Defina uma meta nos ajustes de estudo.</p>`}},
+{type:'tarefas',name:'Atividades',mod:'est',sizes:['s','m','l'],go,render:w=>{const l=open_().filter(x=>!x.done);return head('check','Atividades')+(l.length?(w.size==='s'?`<div class="big">${l.length}</div><div class="end small cut">${esc(l[0].t)}</div>`:l.slice(0,w.size==='l'?6:2).map(x=>`<div class="row">${check(false,'tk-t',`data-id="${x.id}"`,x.t)}<span class="f cut">${esc(x.t)}</span></div>`).join('')):'<p class="mute small end">Nada pendente.</p>')}},
+{type:'materias',name:'Matérias',mod:'est',sizes:['m','l'],go,render:w=>{const k=week(),l=all('subjects').map(s=>[s,secs(k[0],k[6],s.id)]).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));return head('book','Matérias na semana')+(l.length?l.slice(0,w.size==='l'?6:2).map(([s,v])=>`<div style="margin-top:3px"><div class="row small" style="margin-bottom:4px"><span class="f cut">${esc(s.name)}</span><span class="num">${hm(v)}</span></div>${bar(v/mx*100,w.style==='tint'||w.style==='clear'?'':color(s.color))}</div>`).join(''):'<p class="mute small end">Cadastre suas matérias em Estudos.</p>')}});

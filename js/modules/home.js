@@ -1,0 +1,13 @@
+import {all} from '../core/store.js';
+import {esc,iso,f,cap,hm,ticks,act} from '../core/ui.js';
+import {reg,head,config} from '../core/widgets.js';
+import {on} from './calendar.js';
+import {secs} from './study.js';
+const now=s=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',...(s&&{second:'2-digit'})});
+ticks.hora=()=>now();ticks.horas=()=>now(1);
+act({'w-conf':({id})=>config(id),nada:()=>{}});
+const face=()=>{const d=new Date(),h=d.getHours()%12*30+d.getMinutes()/2,m=d.getMinutes()*6,hd=(a,l,w,c)=>`<path d="M50 50V${50-l}" transform="rotate(${a} 50 50)" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;return`<svg viewBox="0 0 100 100" style="flex:1;min-height:0;margin:auto;height:100%" role="img" aria-label="${now()}">${Array.from({length:12},(_,i)=>`<path d="M50 5v${i%3?4:8}" transform="rotate(${i*30} 50 50)" stroke="currentColor" stroke-width="${i%3?1.5:3}" stroke-linecap="round" opacity="${i%3?.5:1}"/>`).join('')}${hd(h,23,5.5,'currentColor')}${hd(m,35,3.5,'currentColor')}<circle cx="50" cy="50" r="4" fill="var(--ac2)"/></svg>`};
+reg({type:'relogio',name:'Relógio',mod:'geral',sizes:['s','m'],size:'m',go:{a:'go',p:'calendario'},opts:[{k:'st',l:'Mostrador',t:'chips',o:[['dig','Digital'],['ana','Analógico']],v:'dig'},{k:'sec',l:'Mostrar segundos',t:'bool',v:false},{k:'dt',l:'Mostrar data',t:'bool',v:true}],render:(w,o)=>{const d=cap(f(iso(),{weekday:'long',day:'numeric',month:'long'})),t=o.sec?'horas':'hora';
+ if(o.st==='ana')return w.size==='s'?face():`<div class="row" style="height:100%;gap:18px"><div style="height:100%;aspect-ratio:1;display:flex">${face()}</div>${o.dt?`<b class="f" style="font-size:20px;line-height:1.2">${d}</b>`:''}</div>`;
+ return`<div style="margin:auto 0"><div class="num" data-tick="${t}" style="font-weight:700;letter-spacing:-.045em;line-height:1;font-size:${w.size==='s'?(o.sec?34:50):(o.sec?68:92)}px">${ticks[t]()}</div>${o.dt?`<div style="font-weight:600;margin-top:6px;font-size:${w.size==='s'?14:18}px">${d}</div>`:''}</div>`}},
+{type:'hoje',name:'Resumo de hoje',mod:'geral',sizes:['s','m'],go:{a:'go',p:'calendario'},render:w=>{const e=on(iso()),t=all('tasks').filter(x=>!x.done).length,s=secs(iso()),r=[[e.length,e.length===1?'compromisso':'compromissos'],[t,t===1?'atividade':'atividades'],[hm(s),'de estudo']];return head('star','Hoje')+(w.size==='s'?`<div class="end">${r.map(([n,l])=>`<div class="cut" style="line-height:1.5"><b class="num">${n}</b> ${l}</div>`).join('')}</div>`:`<div class="end row">${r.map(([n,l])=>`<div class="f"><div class="big">${n}</div><div class="mute small">${l}</div></div>`).join('')}</div>`)}});

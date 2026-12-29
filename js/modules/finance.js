@@ -1,0 +1,72 @@
+import {all,get,put} from '../core/store.js';
+import {esc,ic,act,form,remove,empty,near,iso,ym,mon,mo3,money,prefs,setPrefs,uniq,seg,bar,ring,line,menu,day} from '../core/ui.js';
+import {reg,head} from '../core/widgets.js';
+import {page,open,barBtn} from '../core/router.js';
+import {COLORS} from '../core/theme.js';
+const OUT=['Comida','Transporte','Lazer','Compras','Casa','Estudos','Saúde','Assinaturas','Outros'],IN=['Mesada','Salário','Vendas','Presente','Outros'],INV=['Reserva','Renda fixa','Tesouro','Ações','Fundos','Cripto'];
+const sum=a=>a.reduce((s,x)=>s+x,0);
+const txs=()=>all('tx').sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0));
+export const balance=()=>{const t=iso();return(prefs().base||0)+sum(all('tx').filter(x=>x.d<=t).map(x=>x.t==='in'?x.v:-x.v))};
+const month=m=>{const l=all('tx').filter(x=>x.d.startsWith(m));return{in:sum(l.filter(x=>x.t==='in').map(x=>x.v)),out:sum(l.filter(x=>x.t==='out').map(x=>x.v))}};
+const cats=m=>{const o={};all('tx').filter(x=>x.t==='out'&&x.d.startsWith(m)).forEach(x=>o[x.cat]=(o[x.cat]||0)+x.v);return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+const cc=c=>{const l=uniq('tx','cat',OUT);return COLORS[Math.max(0,l.indexOf(c))%COLORS.length]};
+let M=ym(),filt='todas';
+export function editTx(id,t='out'){
+  const x=get('tx',id)||{t,d:iso()};
+  form('tx-'+(id||'novo'),id?'Editar registro':'Novo registro',[{k:'t',l:'Tipo',t:'chips',o:[['out','Saída'],['in','Entrada']],v:x.t},{k:'v',l:'Valor em reais',t:'money',v:x.v??'',req:1},
+    {k:'cat',l:'Categoria',t:'combo',o:uniq('tx','cat',OUT),v:x.t==='out'?x.cat:'',req:1,if:v=>v.t==='out'},{k:'cati',l:'Origem',t:'combo',o:IN,v:x.t==='in'?x.cat:'',req:1,if:v=>v.t==='in'},{k:'n',l:'Descrição',v:x.n},{k:'d',l:'Data',t:'date',v:x.d,req:1}],
+    ({cati,...v})=>put('tx',{...x,...v,cat:v.t==='in'?cati:v.cat,at:x.at||Date.now()}),id?{del:{f:()=>remove('tx',id,'Registro apagado')}}:{});
+}
+function editGoal(id){const x=get('fgoals',id)||{};form('fg-'+(id||'n'),id?'Editar meta financeira':'Nova meta financeira',[{k:'name',l:'Para quê',v:x.name,req:1},{k:'goal',l:'Quanto quer juntar',t:'money',v:x.goal??'',req:1},{k:'has',l:'Quanto já tem',t:'money',v:x.has??''},{k:'due',l:'Até quando',t:'date',v:x.due}],v=>put('fgoals',{...x,...v}),id?{del:{f:()=>remove('fgoals',id,'Meta apagada')}}:{})}
+const put0=x=>sum((x.ap||[]).map(a=>a.v)),valAt=(x,d)=>{const h=(x.hist||[]).filter(q=>q.d<=d);return h.length?h.at(-1).v:0};
+const vault=()=>{const l=all('inv');return{l,cur:sum(l.map(x=>x.cur||0)),put:sum(l.map(put0))}};
+const evo=()=>Array.from({length:12},(_,i)=>{const m=ym(i-11);return sum(all('inv').map(x=>valAt(x,m+'-31')))});
+const hist=(x,d,v)=>[...(x.hist||[]).filter(h=>h.d!==d),{d,v}].sort((a,b)=>a.d.localeCompare(b.d));
+act({
+ 'tx-novo':()=>editTx(),'tx-in':()=>editTx(null,'in'),'tx-ed':({id})=>editTx(id),
+ 'fin-mes':({v})=>{M=ym(+v,day(M+'-01'));act.r()},'fin-filt':({v})=>{filt=v;act.r()},
+ 'fin-olho':()=>setPrefs({hide:!prefs().hide}),
+ 'fin-base':()=>form('base','Saldo inicial',[{k:'b',l:'Quanto você tinha antes do primeiro registro',t:'money',v:prefs().base??''}],v=>setPrefs({base:v.b})),
+ 'fg-novo':()=>editGoal(),'fg-ed':({id})=>editGoal(id),
+ 'fg-add':({id})=>{const x=get('fgoals',id);form('fga-'+id,'Guardar para '+x.name,[{k:'v',l:'Valor em reais',t:'money',req:1,v:''},{k:'sai',l:'Descontar do saldo',t:'bool',v:false}],v=>{const r=put('fgoals',{...x,has:(x.has||0)+v.v});if(r&&v.sai)put('tx',{t:'out',v:v.v,cat:'Metas',n:x.name,d:iso(),at:Date.now()});return r})},
+ 'inv-novo':()=>form('inv-n','Novo investimento',[{k:'name',l:'Nome',req:1},{k:'cat',l:'Categoria',t:'combo',o:uniq('inv','cat',INV),req:1},{k:'v',l:'Valor aplicado',t:'money',v:'',req:1},{k:'d',l:'Data',t:'date',v:iso(),req:1}],v=>put('inv',{name:v.name,cat:v.cat,cur:v.v,ap:[{d:v.d,v:v.v}],hist:[{d:v.d,v:v.v}]})),
+ 'inv-ap':({id})=>{const x=get('inv',id);form('inva-'+id,'Movimentar '+x.name,[{k:'k',l:'Tipo',t:'chips',o:[['a','Aporte'],['r','Resgate']],v:'a'},{k:'v',l:'Valor em reais',t:'money',v:'',req:1},{k:'d',l:'Data',t:'date',v:iso(),req:1},{k:'s',l:'Lançar também no saldo',t:'bool',v:false}],v=>{
+   if(v.k==='r'&&v.v>x.cur)return'!O resgate é maior que o valor atual.';const s=v.k==='a'?v.v:-v.v,cur=x.cur+s;
+   const r=put('inv',{...x,cur,ap:[...x.ap,{d:v.d,v:s}],hist:hist(x,v.d,valAt(x,v.d)+s).map(h=>h.d>v.d?{...h,v:h.v+s}:h)});
+   if(r&&v.s)put('tx',{t:s>0?'out':'in',v:v.v,cat:'Investimentos',n:x.name,d:v.d,at:Date.now()});return r})},
+ 'inv-val':({id})=>{const x=get('inv',id);form('invv-'+id,'Atualizar '+x.name,[{k:'v',l:'Quanto vale hoje',t:'money',v:x.cur}],v=>put('inv',{...x,cur:v.v,hist:hist(x,iso(),v.v)}))},
+ 'inv-ed':({id})=>{const x=get('inv',id);form('inve-'+id,'Editar investimento',[{k:'name',l:'Nome',v:x.name,req:1},{k:'cat',l:'Categoria',t:'combo',o:uniq('inv','cat',INV),v:x.cat,req:1}],v=>put('inv',{...x,...v}),{del:{f:()=>remove('inv',id,'Investimento apagado')}})}
+});
+const eye=()=>barBtn('fin-olho',prefs().hide?'off':'eye',prefs().hide?'Mostrar valores':'Esconder valores');
+const goalRow=g=>{const p=(g.has||0)/g.goal*100;return`<div class="li" data-key="${g.id}"><button class="f" style="text-align:left" data-a="fg-ed" data-id="${g.id}"><div class="row"><b class="f cut">${esc(g.name)}</b><span class="num small">${Math.round(p)}%</span></div><div style="margin:7px 0 5px">${bar(p)}</div><span class="mute small">${money(g.has||0)} de ${money(g.goal)}${g.due?', até '+near(g.due).toLowerCase():''}</span></button><button class="ck" style="color:var(--ac)" data-a="fg-add" data-id="${g.id}" aria-label="Guardar mais para ${esc(g.name)}">${ic('plus')}</button></div>`};
+const months=n=>Array.from({length:n},(_,i)=>ym(i-n+1));
+const bars=(n)=>{const m=months(n).map(k=>[k,month(k)]),mx=Math.max(1,...m.flatMap(([,v])=>[v.in,v.out]));return`<div class="cols">${m.map(([k,v])=>`<div><b><i style="height:${v.in/mx*100}%"></i><i class="x" style="height:${v.out/mx*100}%"></i></b>${mo3(k)}</div>`).join('')}</div>`};
+page('financas',{bar:()=>eye()+barBtn('tx-novo','plus','Novo registro'),render:()=>{
+  const m=month(M),c=cats(M),l=txs().filter(x=>x.d.startsWith(M)&&(filt==='todas'||x.t===filt)),mx=c[0]?.[1]||1,g=all('fgoals'),v=vault();let last='';
+  return`<h1>Finanças</h1>
+  <section class="sec"><button style="text-align:left" data-a="fin-base"><span class="mute">Saldo hoje</span><div class="hero ${balance()<0?'bad':''}">${money(balance())}</div><span class="mute small">${prefs().base===undefined?'Toque para informar o saldo inicial':'Saldo inicial de '+money(prefs().base)}</span></button>
+  <div class="duo"><button class="pill" data-a="tx-novo">Saída</button><button class="pill g" data-a="tx-in">Entrada</button></div><button class="pill g" data-a="fin-imp">Importar extrato do banco</button></section>
+  <section class="sec"><h2><button data-a="fin-mes" data-v="-1" aria-label="Mês anterior" style="padding:0 10px 0 0">${ic('back')}</button><span>${mon(M)}</span><button data-a="fin-mes" data-v="1" aria-label="Próximo mês">${ic('next')}</button></h2>
+  <div class="box"><div class="duo"><div><span class="mute small">Entrou</span><div class="big good">${money(m.in)}</div></div><div><span class="mute small">Saiu</span><div class="big">${money(m.out)}</div></div></div>
+  <p class="small mute">${m.in||m.out?(m.in>=m.out?`Sobraram ${money(m.in-m.out)} no mês.`:`Saíram ${money(m.out-m.in)} a mais do que entrou.`):'Nada registrado neste mês.'}</p>
+  ${c.map(([n,x])=>`<div><div class="row small" style="margin-bottom:4px"><span class="f cut">${esc(n)}</span><span class="num">${money(x)}</span></div>${bar(x/mx*100,cc(n))}</div>`).join('')}</div></section>
+  <section class="sec">${seg('fin-filt',filt,[['todas','Tudo'],['out','Saídas'],['in','Entradas']])}${l.length?`<div class="list">${l.map(x=>{const h=x.d!==last?near(x.d):'';last=x.d;return`<button class="li" data-key="${x.id}" data-a="tx-ed" data-id="${x.id}"><span class="dot" style="--c:${x.t==='in'?'var(--good)':cc(x.cat)}"></span><span class="f"><div class="cut">${esc(x.n||x.cat)}</div><div class="mute small">${x.n?esc(x.cat)+(h?', ':''):''}${x.n?h.toLowerCase():h}</div></span><b class="num ${x.t==='in'?'good':''}">${x.t==='in'?'+ ':'− '}${money(x.v)}</b></button>`}).join('')}</div>`:empty('Nenhum registro aqui.')}</section>
+  <section class="sec"><h2><span>Últimos 6 meses</span></h2><div class="box"><div class="tall" style="display:flex">${bars(6)}</div><div class="row small mute"><span class="dot"></span>Entrou<span class="dot" style="--c:var(--ac2)"></span>Saiu</div></div></section>
+  <section class="sec"><h2><span>Metas financeiras</span><button data-a="fg-novo">Nova</button></h2>${g.length?`<div class="list">${g.map(goalRow).join('')}</div>`:empty('Junte dinheiro para algo específico e acompanhe aqui.','Criar meta','fg-novo')}</section>
+  <section class="sec"><h2><span>Cofre de investimentos</span></h2><button class="box row" style="display:flex;text-align:left" data-a="go" data-p="cofre">${ic('safe')}<span class="f"><b class="num" style="font-size:20px">${money(v.cur)}</b><div class="mute small">${v.l.length} ${v.l.length===1?'investimento':'investimentos'}</div></span>${ic('next')}</button></section>`}});
+page('cofre',{bar:()=>eye()+barBtn('inv-novo','plus','Novo investimento'),render:()=>{
+  const v=vault(),g=v.cur-v.put,by={};v.l.forEach(x=>(by[x.cat]??=[]).push(x));const C=Object.entries(by).map(([k,l])=>[k,l,sum(l.map(x=>x.cur))]).sort((a,b)=>b[2]-a[2]);
+  if(!v.l.length)return`<h1>Cofre</h1>${empty('Registre um investimento para acompanhar aportes e a evolução do patrimônio.','Novo investimento','inv-novo')}`;
+  return`<h1>Cofre</h1><section><span class="mute">Patrimônio investido</span><div class="hero">${money(v.cur)}</div><span class="small ${g>=0?'good':'bad'}">${g>=0?'Rendeu':'Caiu'} ${money(Math.abs(g))} sobre ${money(v.put)} aplicados</span></section>
+  <div class="box">${line(evo())}<div class="row small mute"><span class="f">${mo3(ym(-11))}</span><span>12 meses</span><span class="f" style="text-align:right">${mo3(ym())}</span></div></div>
+  <div class="box"><div class="bar stack3" style="height:14px">${C.map(([,,x],i)=>`<i style="width:${v.cur?x/v.cur*100:0}%;background:${COLORS[i%9]}"></i>`).join('')}</div>${C.map(([k,,x],i)=>`<div class="row small"><span class="dot" style="--c:${COLORS[i%9]}"></span><span class="f cut">${esc(k)}</span><span class="num">${v.cur?Math.round(x/v.cur*100):0}%</span></div>`).join('')}</div>
+  ${C.map(([k,l])=>`<section class="sec"><h2>${esc(k)}</h2><div class="list">${l.map(x=>`<button class="li" data-a="go" data-p="invest" data-arg="${x.id}"><span class="f cut">${esc(x.name)}<div class="mute small">${money(put0(x))} aplicados</div></span><b class="num">${money(x.cur)}</b></button>`).join('')}</div></section>`).join('')}`}});
+page('invest',{bar:id=>barBtn('inv-ed','pencil','Editar',`data-id="${esc(id)}"`),render:id=>{const x=get('inv',id);if(!x)return null;const h=x.hist||[],g=x.cur-put0(x);
+  return`<h1>${esc(x.name)}</h1><section><span class="mute">${esc(x.cat)}</span><div class="hero">${money(x.cur)}</div><span class="small ${g>=0?'good':'bad'}">${g>=0?'Rendeu':'Caiu'} ${money(Math.abs(g))}</span></section><div class="duo"><button class="pill" data-a="inv-ap" data-id="${esc(id)}">Movimentar</button><button class="pill g" data-a="inv-val" data-id="${esc(id)}">Atualizar valor</button></div>${h.length>1?`<div class="box">${line(h.map(q=>q.v))}</div>`:''}<section class="sec"><h2>Aportes e resgates</h2><div class="list">${[...x.ap].sort((a,b)=>b.d.localeCompare(a.d)).map(a=>`<div class="li"><span class="f">${near(a.d)}</span><b class="num">${a.v<0?'− ':'+ '}${money(Math.abs(a.v))}</b></div>`).join('')}</div></section>`}});
+const go={a:'go',p:'financas'};
+reg({type:'saldo',name:'Saldo',mod:'fin',sizes:['s','m'],go,opts:[{k:'q',l:'Botões de registro rápido',t:'bool',v:true}],render:(w,o)=>`${head('wallet','Saldo')}<div class="big cut">${money(balance())}</div>${w.size==='m'&&o.q?`<div class="duo end"><button class="pill" style="background:var(--a);color:var(--ai)" data-a="tx-novo">Saída</button><button class="pill g" data-a="tx-in">Entrada</button></div>`:`<div class="end small mute">Saiu ${money(month(ym()).out)} no mês</div>`}`},
+{type:'gastomes',name:'Gastos do mês',mod:'fin',sizes:['s','m'],go,render:w=>{const m=month(ym()),p=m.in?m.out/m.in*100:0;return`${head('chart','Gastos do mês')}<div class="big cut">${money(m.out)}</div><div class="end">${bar(p)}<div class="small mute cut" style="margin-top:6px">${m.in?`${Math.round(p)}% do que entrou`:'Sem entradas ainda'}</div></div>`}},
+{type:'categorias',name:'Gastos por categoria',mod:'fin',sizes:['m','l'],go,render:w=>{const c=cats(ym()),mx=c[0]?.[1];return head('grid','Por categoria')+(c.length?c.slice(0,w.size==='l'?6:2).map(([n,v])=>`<div style="margin-top:4px"><div class="row small" style="margin-bottom:4px"><span class="f cut">${esc(n)}</span><span class="num">${money(v)}</span></div>${bar(v/mx*100,w.style==='tint'||w.style==='clear'?'':cc(n))}</div>`).join(''):'<p class="mute small end">As categorias do mês aparecem com o primeiro gasto.</p>')}},
+{type:'histfin',name:'Histórico mensal',mod:'fin',sizes:['m','l'],go,render:w=>head('chart','Entradas e saídas')+bars(6)},
+{type:'cofre',name:'Cofre',mod:'fin',sizes:['s','m'],go:{a:'go',p:'cofre'},render:w=>{const v=vault(),g=v.cur-v.put;return`${head('safe','Cofre')}<div class="big cut">${money(v.cur)}</div>${w.size==='m'&&v.l.length?`<div style="flex:1;min-height:0">${line(evo()).replace('class="line"','class="line" style="height:100%"')}</div>`:`<div class="end small mute">${v.l.length?(g>=0?'Rendeu ':'Caiu ')+money(Math.abs(g)):'Nenhum investimento'}</div>`}`}},
+{type:'metafin',name:'Meta financeira',mod:'fin',sizes:['s','m'],size:'m',go,opts:[{k:'id',l:'Qual meta',t:'select',v:'',o:()=>[['','A mais avançada'],...all('fgoals').map(g=>[g.id,g.name])]}],render:(w,o)=>{const g=get('fgoals',o.id)||all('fgoals').sort((a,b)=>b.has/b.goal-a.has/a.goal)[0];if(!g)return head('target','Meta financeira')+'<p class="mute small end">Crie uma meta para juntar dinheiro.</p>';const p=(g.has||0)/g.goal*100;return w.size==='s'?`${head('target',esc(g.name))}<div style="margin:auto">${ring(p,92)}</div>`:`<div class="row" style="height:100%;gap:16px">${ring(p,104)}<div class="f"><div class="cut" style="font-weight:600;font-size:18px">${esc(g.name)}</div><div class="mute small">${money(g.has||0)}<br>de ${money(g.goal)}</div></div></div>`}});
