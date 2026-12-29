@@ -130,3 +130,10 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ac)}input[type=color
 #inst ol{list-style:none;margin:6px 0;padding:0;width:100%;background:var(--card);border-radius:22px;text-align:left}
 #inst li{display:flex;gap:14px;align-items:center;padding:13px 16px;position:relative}#inst li+li::before{content:"";position:absolute;top:0;left:66px;right:0;border-top:1px solid var(--line)}
 #inst li span{width:36px;height:36px;border-radius:11px;background:var(--ac);color:var(--aci);display:grid;place-items:center;flex:none}#inst li span svg{width:20px;height:20px}
+/* campos de escolha */
+.dt{position:relative}.dt>svg{position:absolute;right:14px;top:50%;translate:0 -50%;width:20px;height:20px;color:var(--mute);pointer-events:none}
+.dt select,.dt input{padding-right:44px!important;text-align:left}.dt input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}.dt input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.dt>span{position:absolute;left:15px;top:50%;translate:0 -50%;color:var(--mute);pointer-events:none}.dt.vz input:not(:focus){color:transparent}.dt.vz input:focus+span{display:none}
+.ch button{display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:scale .12s,opacity .12s}.ch button svg.i{width:15px;height:15px}.ch .ib svg.i{width:22px;height:22px}
+.ch button:active,.pill:active,.rb:active,.seg button:active,.cs button:active,.ph button:active{scale:.95;opacity:.7}.li:active{background:var(--soft)}
+.fcat{display:block;width:100%;text-align:left;padding:7px 10px;margin:-3px -10px;width:calc(100% + 20px);border-radius:12px}.fcat[aria-pressed=true]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--ac)}

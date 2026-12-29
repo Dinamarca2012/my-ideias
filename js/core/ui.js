@@ -91,6 +91,8 @@ export function sheet(title,html,ready){
 }
 export const menu=(title,items)=>sheet(title,`<div class="list">${items.map((x,i)=>`<button class="li" data-i="${i}"><span class="ic n">${ic(x.i)}</span><span class="f ${x.bad?'bad':''}">${esc(x.t)}</span></button>`).join('')}</div>`,d=>d.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{d.close();items[b.dataset.i].f()}));
 
+// sem este ouvinte, o iPhone não mostra o efeito de toque nos botões
+document.addEventListener('touchstart',()=>{},{passive:true});
 export const drafts={};
 /* campos: {k,l,t,v,o,h,req}; t: text area money number date time select chips combo bool color icon photos bg range */
 export function form(id,title,fields,save,{ok='Salvar',del:rm}={}){
@@ -104,7 +106,7 @@ export function form(id,title,fields,save,{ok='Salvar',del:rm}={}){
     switch(x.t){
       case'area':return`<div class="fl">${lab}<textarea id="${n}" data-k="${x.k}">${esc(v)}</textarea>${hp}</div>`;
       case'money':return`<div class="fl">${lab}<input class="mv" id="${n}" data-k="${x.k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(typeof v==='number'?(v/100).toFixed(2).replace('.',','):v)}">${hp}</div>`;
-      case'select':return`<div class="fl">${lab}<select id="${n}" data-k="${x.k}">${O(x).map(([a,b])=>`<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`).join('')}</select>${hp}</div>`;
+      case'select':return`<div class="fl">${lab}<div class="dt"><select id="${n}" data-k="${x.k}">${O(x).map(([a,b])=>`<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`).join('')}</select>${ic('down')}</div>${hp}</div>`;
       case'chips':return grp(`<div class="ch">${O(x).map(([a,b])=>`<button type="button" data-set="${x.k}" data-v="${esc(a)}" ${pr(a===v)}>${esc(b)}</button>`).join('')}</div>`);
       case'combo':return`<div class="fl">${lab}<input id="${n}" data-k="${x.k}" value="${esc(v)}" autocomplete="off"><div class="ch">${O(x).map(([a])=>`<button type="button" data-set="${x.k}" data-v="${esc(a)}" ${pr(a===v)}>${esc(a)}</button>`).join('')}</div>${hp}</div>`;
       case'icon':return grp(`<div class="ch">${TABICONS.map(a=>`<button type="button" class="ib" aria-label="${a}" data-set="${x.k}" data-v="${a}" ${pr(a===v)}>${ic(a)}</button>`).join('')}</div>`);
@@ -113,6 +115,7 @@ export function form(id,title,fields,save,{ok='Salvar',del:rm}={}){
       case'color':return grp(`<div class="cs">${x.none?`<button type="button" aria-label="${esc(x.none)}" title="${esc(x.none)}" data-set="${x.k}" data-v="" style="--c:var(--ac)" ${pr(!v)}></button>`:''}${COLORS.map(c=>`<button type="button" aria-label="Cor ${c}" data-set="${x.k}" data-v="${c}" style="--c:${c}" ${pr(c===v)}></button>`).join('')}<input type="color" aria-label="Outra cor" data-k="${x.k}" value="${esc(v||'#2f7bf6')}"></div>`);
       case'photos':return grp(`<div class="th">${(Array.isArray(v)?v:[]).map((r,i)=>`<div><img alt="" src="${src(r)}"><button type="button" aria-label="Tirar foto" data-rm="${x.k}" data-v="${i}"><i>${ic('x')}</i></button></div>`).join('')}${x.one&&v.length?'':`<label>${ic('camera')}<input type="file" accept="image/*" aria-label="Escolher foto" data-ph="${x.k}" ${x.one?'':'multiple'}></label>`}</div>`);
       case'bg':return grp(`<div class="sc">${Object.keys(SCENES).map(s=>`<button type="button" aria-label="${SCENES[s].n}" data-bg="scene" data-v="${s}" style="background-image:${esc(sceneURL(s,120,170))}" ${pr(v.t==='scene'&&v.v===s)}></button>`).join('')}</div><span class="lb">Cor lisa</span><div class="cs">${['#0b1220','#f3f3f5',...COLORS].map(c=>`<button type="button" aria-label="Cor ${c}" data-bg="color" data-v="${c}" style="--c:${c}" ${pr(v.t==='color'&&v.v===c)}></button>`).join('')}<input type="color" aria-label="Outra cor" data-bgc value="${esc(v.t==='color'?v.v:'#0b1220')}"></div><span class="lb">Sua foto</span><div class="th">${v.t==='photo'?`<div><img alt="" src="${src(v.v)}"></div>`:''}<label>${ic('camera')}<input type="file" accept="image/*" aria-label="Escolher foto de fundo" data-ph="${x.k}"></label></div>`);
+      case'date':case'time':return`<div class="fl">${lab}<div class="dt ${v?'':'vz'}"><input id="${n}" data-k="${x.k}" type="${x.t}" value="${esc(v)}">${v?'':`<span aria-hidden="true">${x.t==='time'?'Escolher horário':'Escolher data'}</span>`}${ic(x.t==='time'?'clock':'calendar')}</div>${hp}</div>`;
       default:return`<div class="fl">${lab}<input id="${n}" data-k="${x.k}" type="${x.t||'text'}" ${x.t==='number'?'inputmode="numeric" min="0"':''} value="${esc(v)}" autocomplete="off">${hp}</div>`;
     }
   };
@@ -126,7 +129,7 @@ export function form(id,title,fields,save,{ok='Salvar',del:rm}={}){
     if('del'in s){done=true;d.close();rm.f()}
     else if(s.rm){V[s.rm]=V[s.rm].filter((_,i)=>i!=s.v);draw()}
     else if(s.bg){V[fields.find(x=>x.t==='bg').k]={t:s.bg,v:s.v};draw()}
-    else if(s.set){V[s.set]=s.v;const i=fs.querySelector(`input[data-k="${s.set}"]:not([type=color])`);if(i)i.value=s.v;draw()}};
+    else if(s.set){const cb=fields.find(q=>q.k===s.set)?.t==='combo';if(cb&&V[s.set]===s.v)s.x='1';else delete s.x;V[s.set]=s.x?'':s.v;if(document.activeElement?.matches?.('input,textarea'))document.activeElement.blur();const i=fs.querySelector(`input[data-k="${s.set}"]:not([type=color])`);if(i)i.value=V[s.set];draw()}};
   F.onchange=async e=>{const k=e.target.dataset.ph;if(!k)return;const x=fields.find(q=>q.k===k),files=[...e.target.files];e.target.value='';say('');
     busy++;go.disabled=true;go.textContent='Enviando foto…';
     for(const fl of files)try{const r=await savePhoto(fl);V[k]=x.t==='bg'?{t:'photo',v:r}:x.one?[r]:[...V[k],r];draw()}catch(q){say(q.message)}

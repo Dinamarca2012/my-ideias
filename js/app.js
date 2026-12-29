@@ -55,7 +55,7 @@ act({
       }catch(e){b.disabled=false;b.textContent=pronto?'Salvar arquivo':'Gerar cópia';if(e?.name!=='AbortError')say(e instanceof Error?e.message:'O arquivo não foi salvo. Tente de novo.')}};
     D.querySelector('input').onchange=async e=>{const x=e.target.files[0];e.target.value='';if(!x)return;say('');toast('Restaurando. Deixe o app aberto.');
       try{const r=await restore(x);D.close();toast(r.ruim?`${r.ruim} itens não foram salvos. Restaure o arquivo de novo.`:`${r.n} itens restaurados`)}catch(q){say(q instanceof Error?q.message:'Não consegui restaurar. Tente de novo.')}}}),
-  sobre:()=>sheet('My Ideias',`<div style="display:grid;justify-items:center;gap:12px;text-align:center">${ICON}<p>Sua central de ideias, planos e referências.</p><p class="mute small">Versão 0.4. ${status.mode==='app'?'Tudo fica salvo só neste aparelho. Faça uma cópia de segurança de vez em quando: apagar o app apaga os dados.':status.mode==='db'?'Seus registros ficam na sua conta e aparecem em qualquer aparelho onde você abrir o app.':'Sem sincronização nesta tela.'}</p></div>`)
+  sobre:()=>sheet('My Ideias',`<div style="display:grid;justify-items:center;gap:12px;text-align:center">${ICON}<p>Sua central de ideias, planos e referências.</p><p class="mute small">Versão 0.4.1. ${status.mode==='app'?'Tudo fica salvo só neste aparelho. Faça uma cópia de segurança de vez em quando: apagar o app apaga os dados.':status.mode==='db'?'Seus registros ficam na sua conta e aparecem em qualquer aparelho onde você abrir o app.':'Sem sincronização nesta tela.'}</p></div>`)
 });
 const mix=v=>{const c=COMBOS.find(x=>x[0]===v.combo);return{...v,glass:+v.glass,rad:+v.rad,...(c&&{ac:c[1],ac2:c[2]})}};
 

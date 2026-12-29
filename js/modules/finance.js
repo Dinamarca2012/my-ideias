@@ -10,7 +10,7 @@ export const balance=()=>{const t=iso();return(prefs().base||0)+sum(all('tx').fi
 const month=m=>{const l=all('tx').filter(x=>x.d.startsWith(m));return{in:sum(l.filter(x=>x.t==='in').map(x=>x.v)),out:sum(l.filter(x=>x.t==='out').map(x=>x.v))}};
 const cats=m=>{const o={};all('tx').filter(x=>x.t==='out'&&x.d.startsWith(m)).forEach(x=>o[x.cat]=(o[x.cat]||0)+x.v);return Object.entries(o).sort((a,b)=>b[1]-a[1])};
 const cc=c=>{const l=uniq('tx','cat',OUT);return COLORS[Math.max(0,l.indexOf(c))%COLORS.length]};
-let M=ym(),filt='todas';
+let M=ym(),filt='todas',fc='';
 export function editTx(id,t='out'){
   const x=get('tx',id)||{t,d:iso()};
   form('tx-'+(id||'novo'),id?'Editar registro':'Novo registro',[{k:'t',l:'Tipo',t:'chips',o:[['out','Saída'],['in','Entrada']],v:x.t},{k:'v',l:'Valor em reais',t:'money',v:x.v??'',req:1},
@@ -24,7 +24,7 @@ const evo=()=>Array.from({length:12},(_,i)=>{const m=ym(i-11);return sum(all('in
 const hist=(x,d,v)=>[...(x.hist||[]).filter(h=>h.d!==d),{d,v}].sort((a,b)=>a.d.localeCompare(b.d));
 act({
  'tx-novo':()=>editTx(),'tx-in':()=>editTx(null,'in'),'tx-ed':({id})=>editTx(id),
- 'fin-mes':({v})=>{M=ym(+v,day(M+'-01'));act.r()},'fin-filt':({v})=>{filt=v;act.r()},
+ 'fin-mes':({v})=>{M=ym(+v,day(M+'-01'));act.r()},'fin-c':({v})=>{fc=fc===v?'':v;act.r()},'fin-filt':({v})=>{filt=v;act.r()},
  'fin-olho':()=>setPrefs({hide:!prefs().hide}),
  'fin-base':()=>form('base','Saldo inicial',[{k:'b',l:'Quanto você tinha antes do primeiro registro',t:'money',v:prefs().base??''}],v=>setPrefs({base:v.b})),
  'fg-novo':()=>editGoal(),'fg-ed':({id})=>editGoal(id),
@@ -42,15 +42,15 @@ const goalRow=g=>{const p=(g.has||0)/g.goal*100;return`<div class="li" data-key=
 const months=n=>Array.from({length:n},(_,i)=>ym(i-n+1));
 const bars=(n)=>{const m=months(n).map(k=>[k,month(k)]),mx=Math.max(1,...m.flatMap(([,v])=>[v.in,v.out]));return`<div class="cols">${m.map(([k,v])=>`<div><b><i style="height:${v.in/mx*100}%"></i><i class="x" style="height:${v.out/mx*100}%"></i></b>${mo3(k)}</div>`).join('')}</div>`};
 page('financas',{bar:()=>eye()+barBtn('tx-novo','plus','Novo registro'),render:()=>{
-  const m=month(M),c=cats(M),l=txs().filter(x=>x.d.startsWith(M)&&(filt==='todas'||x.t===filt)),mx=c[0]?.[1]||1,g=all('fgoals'),v=vault();let last='';
+  const m=month(M),c=cats(M);if(!c.some(q=>q[0]===fc))fc='';const l=txs().filter(x=>x.d.startsWith(M)&&(filt==='todas'||x.t===filt)&&(!fc||x.cat===fc&&x.t==='out')),mx=c[0]?.[1]||1,g=all('fgoals'),v=vault();let last='';
   return`<h1>Finanças</h1>
   <section class="sec"><button style="text-align:left" data-a="fin-base"><span class="mute">Saldo hoje</span><div class="hero ${balance()<0?'bad':''}">${money(balance())}</div><span class="mute small">${prefs().base===undefined?'Toque para informar o saldo inicial':'Saldo inicial de '+money(prefs().base)}</span></button>
   <div class="duo"><button class="pill" data-a="tx-novo">Saída</button><button class="pill g" data-a="tx-in">Entrada</button></div><button class="pill g" data-a="fin-imp">Importar extrato do banco</button></section>
   <section class="sec"><h2><button data-a="fin-mes" data-v="-1" aria-label="Mês anterior" style="padding:0 10px 0 0">${ic('back')}</button><span>${mon(M)}</span><button data-a="fin-mes" data-v="1" aria-label="Próximo mês">${ic('next')}</button></h2>
   <div class="box"><div class="duo"><div><span class="mute small">Entrou</span><div class="big good">${money(m.in)}</div></div><div><span class="mute small">Saiu</span><div class="big">${money(m.out)}</div></div></div>
   <p class="small mute">${m.in||m.out?(m.in>=m.out?`Sobraram ${money(m.in-m.out)} no mês.`:`Saíram ${money(m.out-m.in)} a mais do que entrou.`):'Nada registrado neste mês.'}</p>
-  ${c.map(([n,x])=>`<div><div class="row small" style="margin-bottom:4px"><span class="f cut">${esc(n)}</span><span class="num">${money(x)}</span></div>${bar(x/mx*100,cc(n))}</div>`).join('')}</div></section>
-  <section class="sec">${seg('fin-filt',filt,[['todas','Tudo'],['out','Saídas'],['in','Entradas']])}${l.length?`<div class="list">${l.map(x=>{const h=x.d!==last?near(x.d):'';last=x.d;return`<button class="li" data-key="${x.id}" data-a="tx-ed" data-id="${x.id}"><span class="dot" style="--c:${x.t==='in'?'var(--good)':cc(x.cat)}"></span><span class="f"><div class="cut">${esc(x.n||x.cat)}</div><div class="mute small">${x.n?esc(x.cat)+(h?', ':''):''}${x.n?h.toLowerCase():h}</div></span><b class="num ${x.t==='in'?'good':''}">${x.t==='in'?'+ ':'− '}${money(x.v)}</b></button>`}).join('')}</div>`:empty('Nenhum registro aqui.')}</section>
+  ${c.map(([n,x])=>`<button class="fcat" data-a="fin-c" data-v="${esc(n)}" aria-pressed="${n===fc}"><div class="row small" style="margin-bottom:4px"><span class="f cut">${esc(n)}</span><span class="num">${money(x)}</span></div>${bar(x/mx*100,cc(n))}</button>`).join('')}</div></section>
+  <section class="sec">${seg('fin-filt',filt,[['todas','Tudo'],['out','Saídas'],['in','Entradas']])}${fc?`<div class="ch"><button data-a="fin-c" data-v="${esc(fc)}" aria-pressed="true">${esc(fc)} ${ic('x')}</button></div>`:''}${l.length?`<div class="list">${l.map(x=>{const h=x.d!==last?near(x.d):'';last=x.d;return`<button class="li" data-key="${x.id}" data-a="tx-ed" data-id="${x.id}"><span class="dot" style="--c:${x.t==='in'?'var(--good)':cc(x.cat)}"></span><span class="f"><div class="cut">${esc(x.n||x.cat)}</div><div class="mute small">${x.n?esc(x.cat)+(h?', ':''):''}${x.n?h.toLowerCase():h}</div></span><b class="num ${x.t==='in'?'good':''}">${x.t==='in'?'+ ':'− '}${money(x.v)}</b></button>`}).join('')}</div>`:empty('Nenhum registro aqui.')}</section>
   <section class="sec"><h2><span>Últimos 6 meses</span></h2><div class="box"><div class="tall" style="display:flex">${bars(6)}</div><div class="row small mute"><span class="dot"></span>Entrou<span class="dot" style="--c:var(--ac2)"></span>Saiu</div></div></section>
   <section class="sec"><h2><span>Metas financeiras</span><button data-a="fg-novo">Nova</button></h2>${g.length?`<div class="list">${g.map(goalRow).join('')}</div>`:empty('Junte dinheiro para algo específico e acompanhe aqui.','Criar meta','fg-novo')}</section>
   <section class="sec"><h2><span>Cofre de investimentos</span></h2><button class="box row" style="display:flex;text-align:left" data-a="go" data-p="cofre">${ic('safe')}<span class="f"><b class="num" style="font-size:20px">${money(v.cur)}</b><div class="mute small">${v.l.length} ${v.l.length===1?'investimento':'investimentos'}</div></span>${ic('next')}</button></section>`}});
