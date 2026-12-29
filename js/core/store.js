@@ -74,7 +74,7 @@ async function goApp(){
   coll=k=>({doc:id=>({set:v=>write('dados',s=>s.put(v,k+'/'+id)),delete:()=>write('dados',s=>s.delete(k+'/'+id))})});
   KINDS.forEach(k=>loaded.add(k));status.mode='app';
   const inst=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  status.msg=inst||!/iPhone|iPad|Android/.test(navigator.userAgent)?'':'Antes de usar, instale: toque em Compartilhar e em "Adicionar à Tela de Início". O que for salvo aqui no navegador não vai junto para o app.';
+  status.msg=inst||!/iPhone|iPad|Android/.test(navigator.userAgent)?'':(/iPhone|iPad/.test(navigator.userAgent)&&/FxiOS|CriOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo/.test(navigator.userAgent)?'Você está no navegador, não no app. Para instalar, abra este endereço no Safari, toque em Compartilhar, em "Adicionar à Tela de Início" e deixe "Abrir como App da Web" ligado.':'Você está no navegador, não no app. Para instalar, toque em Compartilhar, em "Adicionar à Tela de Início" e deixe "Abrir como App da Web" ligado.')+' O que for salvo aqui não vai junto para o app.';
   navigator.storage?.persist?.().catch(()=>{});ping();
 }
 // Cópia de segurança: um arquivo só, com registros e fotos.
