@@ -4,6 +4,7 @@ import {$,esc,ic,morph,act,form,sheet,menu,toast,prefs,setPrefs,iso,f,cap,ticks,
 import {tabs,tab,ui,saveTabs,drawGrid,setEdit,setRedraw,box} from './core/widgets.js';
 import {applyTheme,paintWall,COMBOS} from './core/theme.js';
 import {drawPage,stack} from './core/router.js';
+import {boasVindas,naApp} from './core/install.js';
 import './modules/ideas.js';import './modules/finance.js';import './modules/import.js';import './modules/projects.js';import './modules/refs.js';
 import {pulse} from './modules/study.js';import {remind} from './modules/calendar.js';import './modules/wardrobe.js';import './modules/home.js';
 
@@ -35,7 +36,7 @@ act({
   tab:({id})=>{ui.tab=id;scrollTo(0,0);draw();const c=$('#tabs [aria-current]');c?.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})},
   'ed-fim':()=>setEdit(false),'tab-ed':()=>editTab(tab().id),'tab-nova':()=>editTab(),
   novo:()=>menu('Registrar',[{i:'bulb',t:'Ideia',f:go('ideia-nova')},{i:'wallet',t:'Gasto ou entrada',f:go('tx-novo')},{i:'calendar',t:'Evento',f:go('ev-novo')},{i:'target',t:'Projeto ou meta',f:go('it-novo')},{i:'image',t:'Imagens de referência',f:go('img-nova')},{i:'book',t:'Horas de estudo',f:go('ses-nova')},{i:'shirt',t:'Peça de roupa',f:go('pc-nova')}]),
-  ajustes:()=>menu('Personalizar',[{i:'grid',t:'Organizar widgets desta aba',f:()=>setEdit(true)},{i:'plus',t:'Adicionar widget',f:go('w-add')},{i:'image',t:'Nome, ícone e fundo desta aba',f:()=>editTab(tab().id)},{i:'star',t:'Nova aba',f:()=>editTab()},{i:'gear',t:'Tema e aparência',f:go('tema')},{i:'safe',t:'Cópia de segurança',f:go('copia')},{i:'bulb',t:'Sobre o My Ideias',f:go('sobre')}]),
+  ajustes:()=>menu('Personalizar',[{i:'grid',t:'Organizar widgets desta aba',f:()=>setEdit(true)},{i:'plus',t:'Adicionar widget',f:go('w-add')},{i:'image',t:'Nome, ícone e fundo desta aba',f:()=>editTab(tab().id)},{i:'star',t:'Nova aba',f:()=>editTab()},{i:'gear',t:'Tema e aparência',f:go('tema')},{i:'safe',t:'Cópia de segurança',f:go('copia')},...(naApp()?[{i:'heart',t:'Mandar o app para alguém',f:go('app-share')}]:[]),{i:'bulb',t:'Sobre o My Ideias',f:go('sobre')}]),
   tema:()=>{const p=prefs();
     const d=form('tema','Tema e aparência',[{k:'mode',l:'Modo',t:'chips',o:[['auto','Automático'],['light','Claro'],['dark','Escuro']],v:p.mode||'auto'},{k:'combo',l:'Combinação de cores',t:'chips',o:[...COMBOS.map(c=>[c[0],c[0]]),['','Minhas cores']],v:p.combo??'Cobalto'},{k:'ac',l:'Cor principal',t:'color',v:p.ac||'#2f7bf6',if:v=>!v.combo},{k:'ac2',l:'Cor de apoio',t:'color',v:p.ac2||'#f2722b',if:v=>!v.combo},
       {k:'glass',l:'Opacidade do vidro',t:'range',min:40,max:100,v:p.glass??78},{k:'blur',l:'Desfocar o fundo atrás do vidro',t:'bool',v:p.blur!==false},{k:'rad',l:'Cantos dos widgets',t:'range',min:4,max:36,v:p.rad??24},{k:'font',l:'Letra',t:'chips',o:[['sistema','Sistema'],['redonda','Redonda'],['serifa','Serifa']],v:p.font||'sistema'}],v=>setPrefs(mix(v)));
@@ -54,7 +55,7 @@ act({
       }catch(e){b.disabled=false;b.textContent=pronto?'Salvar arquivo':'Gerar cópia';if(e?.name!=='AbortError')say(e instanceof Error?e.message:'O arquivo não foi salvo. Tente de novo.')}};
     D.querySelector('input').onchange=async e=>{const x=e.target.files[0];e.target.value='';if(!x)return;say('');toast('Restaurando. Deixe o app aberto.');
       try{const r=await restore(x);D.close();toast(r.ruim?`${r.ruim} itens não foram salvos. Restaure o arquivo de novo.`:`${r.n} itens restaurados`)}catch(q){say(q instanceof Error?q.message:'Não consegui restaurar. Tente de novo.')}}}),
-  sobre:()=>sheet('My Ideias',`<div style="display:grid;justify-items:center;gap:12px;text-align:center">${ICON}<p>Sua central de ideias, planos e referências.</p><p class="mute small">Versão 0.3. ${status.mode==='app'?'Tudo fica salvo só neste aparelho. Faça uma cópia de segurança de vez em quando: apagar o app apaga os dados.':status.mode==='db'?'Seus registros ficam na sua conta e aparecem em qualquer aparelho onde você abrir o app.':'Sem sincronização nesta tela.'}</p></div>`)
+  sobre:()=>sheet('My Ideias',`<div style="display:grid;justify-items:center;gap:12px;text-align:center">${ICON}<p>Sua central de ideias, planos e referências.</p><p class="mute small">Versão 0.4. ${status.mode==='app'?'Tudo fica salvo só neste aparelho. Faça uma cópia de segurança de vez em quando: apagar o app apaga os dados.':status.mode==='db'?'Seus registros ficam na sua conta e aparecem em qualquer aparelho onde você abrir o app.':'Sem sincronização nesta tela.'}</p></div>`)
 });
 const mix=v=>{const c=COMBOS.find(x=>x[0]===v.combo);return{...v,glass:+v.glass,rad:+v.rad,...(c&&{ac:c[1],ac2:c[2]})}};
 
@@ -63,6 +64,6 @@ let min=new Date().getMinutes(),rs;
 setInterval(()=>{if(document.hidden)return;pulse();for(const e of document.querySelectorAll('[data-tick]')){const v=ticks[e.dataset.tick]?.();if(v&&e.textContent!==v)e.textContent=v}const m=new Date().getMinutes();if(m!==min){min=m;redraw()}remind()},1000);
 addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(redraw,150)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)redraw()});
-const hot=window.claude?.hot,boot=d=>{if(d?.tab)ui.tab=d.tab;if(d?.stack)stack.push(...d.stack);if(d?.drafts)Object.assign(drafts,d.drafts);redraw();start()};
+const hot=window.claude?.hot,boot=d=>{if(d?.tab)ui.tab=d.tab;if(d?.stack)stack.push(...d.stack);if(d?.drafts)Object.assign(drafts,d.drafts);redraw();start();boasVindas(ICON)};
 hot?.snapshot?.(()=>({tab:ui.tab,stack,drafts}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
