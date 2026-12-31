@@ -4,11 +4,12 @@ import {$,esc,ic,morph,act,form,sheet,menu,toast,prefs,setPrefs,iso,f,cap,ticks,
 import {tabs,tab,ui,saveTabs,drawGrid,setEdit,setRedraw,box} from './core/widgets.js';
 import {applyTheme,paintWall,COMBOS} from './core/theme.js';
 import {drawPage,stack} from './core/router.js';
+import {icone} from './core/icon.js';
 import {boasVindas,naApp} from './core/install.js';
 import './modules/ideas.js';import './modules/finance.js';import './modules/import.js';import './modules/projects.js';import './modules/refs.js';
 import {pulse} from './modules/study.js';import {remind} from './modules/calendar.js';import './modules/wardrobe.js';import './modules/home.js';
 
-const ICON=`<svg viewBox="0 0 120 120" width="84" height="84" role="img" aria-label="Ícone do My Ideias"><defs><linearGradient id="ig" x2="0" y2="1"><stop stop-color="#4a96ff"/><stop offset="1" stop-color="#123a86"/></linearGradient><linearGradient id="ih" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d5e4fb"/></linearGradient></defs><path fill="url(#ig)" d="M60 2c44 0 58 14 58 58s-14 58-58 58S2 104 2 60 16 2 60 2z"/><path fill="url(#ih)" d="M60 20c-19 0-32 14-32 31 0 12 6 18 11 24 2 3 3 5 3 8h36c0-3 1-5 3-8 5-6 11-12 11-24 0-17-13-31-32-31z"/><rect x="45" y="88" width="30" height="6" rx="3" fill="#fff"/><rect x="50" y="97" width="20" height="6" rx="3" fill="#cfe0fb"/><rect x="43" y="34" width="15" height="15" rx="4.500" fill="#2f7bf6"/><rect x="62" y="34" width="15" height="15" rx="4.500" fill="#f2722b"/><rect x="43" y="53" width="15" height="15" rx="4.500" fill="#1d57b8"/><rect x="62" y="53" width="15" height="15" rx="4.500" fill="#2f7bf6"/></svg>`;
+const ICON=icone();
 const wall=$('#wall');
 function draw(){
   const t=tab();ui.tab=t.id;applyTheme(prefs());paintWall(wall,t.bg,src);
@@ -55,7 +56,7 @@ act({
       }catch(e){b.disabled=false;b.textContent=pronto?'Salvar arquivo':'Gerar cópia';if(e?.name!=='AbortError')say(e instanceof Error?e.message:'O arquivo não foi salvo. Tente de novo.')}};
     D.querySelector('input').onchange=async e=>{const x=e.target.files[0];e.target.value='';if(!x)return;say('');toast('Restaurando. Deixe o app aberto.');
       try{const r=await restore(x);D.close();toast(r.ruim?`${r.ruim} itens não foram salvos. Restaure o arquivo de novo.`:`${r.n} itens restaurados`)}catch(q){say(q instanceof Error?q.message:'Não consegui restaurar. Tente de novo.')}}}),
-  sobre:()=>sheet('My Ideias',`<div style="display:grid;justify-items:center;gap:12px;text-align:center">${ICON}<p>Sua central de ideias, planos e referências.</p><p class="mute small">Versão 0.4.1. ${status.mode==='app'?'Tudo fica salvo só neste aparelho. Faça uma cópia de segurança de vez em quando: apagar o app apaga os dados.':status.mode==='db'?'Seus registros ficam na sua conta e aparecem em qualquer aparelho onde você abrir o app.':'Sem sincronização nesta tela.'}</p></div>`)
+  sobre:()=>sheet('My Ideias',`<div style="display:grid;justify-items:center;gap:12px;text-align:center">${ICON}<p>Sua central de ideias, planos e referências.</p><p class="mute small">Versão 0.5. ${status.mode==='app'?'Tudo fica salvo só neste aparelho. Faça uma cópia de segurança de vez em quando: apagar o app apaga os dados.':status.mode==='db'?'Seus registros ficam na sua conta e aparecem em qualquer aparelho onde você abrir o app.':'Sem sincronização nesta tela.'}</p></div>`)
 });
 const mix=v=>{const c=COMBOS.find(x=>x[0]===v.combo);return{...v,glass:+v.glass,rad:+v.rad,...(c&&{ac:c[1],ac2:c[2]})}};
 
